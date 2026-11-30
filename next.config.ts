@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
   },
   // devIndicators: false,
   images: {
-    domains: ["https://kdjbmlagegqsdqkswzjd.supabase.co"],
     remotePatterns: [
       {
         protocol: "https",

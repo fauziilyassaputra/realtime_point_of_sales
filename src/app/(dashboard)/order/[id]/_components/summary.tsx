@@ -5,13 +5,21 @@ import { Separator } from "@/components/ui/separator";
 import { usePricing } from "@/hooks/use-pricing";
 import { convertIDR } from "@/lib/utils";
 import { Menu } from "@/validations/menu-validation";
-import { startTransition, useActionState, useEffect, useMemo } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+} from "react";
 import { generatePayment } from "../../actions";
 import { INITIAL_STATE_GENERATE_PAYMENT } from "@/constants/order-constant";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth-store";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 
 export default function Summary({
   order,
@@ -23,6 +31,7 @@ export default function Summary({
     tables: { name: string }[];
     status: string;
     payment_token: string;
+    payment_order_id?: string | null;
   };
   orderMenu:
     | {
@@ -37,9 +46,17 @@ export default function Summary({
 }) {
   const { service, tax, totalPrice, grandTotal } = usePricing(orderMenu);
   const profile = useAuthStore((state) => state.profile);
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const isAllServed = useMemo(() => {
     return orderMenu?.every((item) => item.status === "served");
   }, [orderMenu]);
+
+  // true setelah user menutup / gagal di halaman Midtrans -> tombol pay tetap
+  // bisa dipakai untuk mencoba lagi (dan diberi keterangan)
+  const [didCloseSnap, setDidCloseSnap] = useState(false);
+  // mencegah satu klik menghasilkan lebih dari satu sesi pembayaran
+  const isSubmittingRef = useRef(false);
 
   const [
     genereratePaymentState,
@@ -47,19 +64,91 @@ export default function Summary({
     isPendingGeneratePayment,
   ] = useActionState(generatePayment, INITIAL_STATE_GENERATE_PAYMENT);
 
-  const handleGeneratePayment = () => {
-    if (order?.payment_token) {
-      window.snap.pay(order.payment_token);
-    } else {
-      const formData = new FormData();
-      formData.append("id", id || "");
-      formData.append("gross_amount", grandTotal.toString());
-      formData.append("id", order?.customer_name || "");
-      startTransition(() => {
-        generatePaymentAction(formData);
-      });
-    }
+  const isRetryable =
+    didCloseSnap || genereratePaymentState?.status === "error";
+
+  // Satu-satunya tempat yang menentukan lunas/tidak: halaman status yang
+  // menanyakan ulang ke Midtrans. Query string redirect Snap tidak dipercaya.
+  const goToPaymentStatus = () => {
+    router.push(`/payment/status?order_id=${encodeURIComponent(id)}`);
+    router.refresh();
   };
+
+  // Snap.js hanya memanggil SATU callback. Popup yang ditutup memicu `onClose`,
+  // bukan `onSuccess`, jadi order tidak akan pernah dianggap lunas dari sini.
+  // Status resmi tetap diverifikasi ulang di halaman /payment/status.
+  const handlePayWithSnap = (paymentToken: string) => {
+    if (!paymentToken) return;
+
+    if (typeof window === "undefined" || !window.snap) {
+      toast.error("Payment gateway belum siap", {
+        description: "Snap.js Midtrans belum termuat, coba lagi beberapa saat.",
+      });
+      return;
+    }
+
+    window.snap.pay(paymentToken, {
+      onSuccess: () => {
+        setDidCloseSnap(false);
+        toast.success("Pembayaran berhasil", {
+          description: "Status pembayaran sedang diverifikasi.",
+        });
+        goToPaymentStatus();
+      },
+      onPending: () => {
+        setDidCloseSnap(true);
+        toast.info("Pembayaran belum diselesaikan", {
+          description:
+            "Selesaikan pembayaran untuk melunasi order ini, atau tekan pay untuk membuka kembali halaman pembayaran.",
+        });
+        queryClient.invalidateQueries({ queryKey: ["order", id] });
+        router.refresh();
+      },
+      onError: () => {
+        setDidCloseSnap(true);
+        toast.error("Pembayaran gagal", {
+          description:
+            "Terjadi kesalahan saat memproses pembayaran. Tekan pay untuk mencoba lagi.",
+        });
+        queryClient.invalidateQueries({ queryKey: ["order", id] });
+        router.refresh();
+      },
+      onClose: () => {
+        // User menutup halaman pembayaran tanpa membayar. Order TIDAK dianggap
+        // lunas dan tombol "pay" langsung bisa dipakai lagi: sesi pembayaran
+        // yang masih aktif akan dibuka ulang oleh server.
+        setDidCloseSnap(true);
+        toast.warning("Pembayaran dibatalkan", {
+          description:
+            "Anda menutup halaman pembayaran. Tekan pay untuk melanjutkan pembayaran.",
+        });
+        queryClient.invalidateQueries({ queryKey: ["order", id] });
+        router.refresh();
+      },
+    });
+  };
+
+  const handleGeneratePayment = () => {
+    // cegah request ganda: satu klik = satu sesi pembayaran
+    if (isSubmittingRef.current || isPendingGeneratePayment) return;
+    isSubmittingRef.current = true;
+    setDidCloseSnap(false);
+
+    const formData = new FormData();
+    formData.append("id", id || "");
+    formData.append("gross_amount", grandTotal.toString());
+    formData.append("customer_name", order?.customer_name || "");
+    formData.append("payment_token", order?.payment_token || "");
+    startTransition(() => {
+      generatePaymentAction(formData);
+    });
+  };
+
+  useEffect(() => {
+    // request sudah selesai: klik berikutnya boleh diteruskan
+    if (!isPendingGeneratePayment) isSubmittingRef.current = false;
+  }, [isPendingGeneratePayment]);
+
   useEffect(() => {
     if (genereratePaymentState?.status === "error") {
       toast.error("Generate Payment Failed ", {
@@ -68,7 +157,16 @@ export default function Summary({
     }
 
     if (genereratePaymentState?.status === "success") {
-      window.snap.pay(genereratePaymentState.data.payment_token);
+      handlePayWithSnap(genereratePaymentState.data.payment_token);
+    }
+
+    // order sudah dibayar sebelumnya: jangan buka Snap lagi
+    if (genereratePaymentState?.status === "paid") {
+      toast.success("Order ini sudah dibayar", {
+        description: "Status pembayaran telah diperbarui.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["order", id] });
+      goToPaymentStatus();
     }
   }, [genereratePaymentState]);
 
@@ -115,22 +213,35 @@ export default function Summary({
             <p className="text-lg font-semibold"> {convertIDR(grandTotal)} </p>
           </div>
           {order?.status === "process" && profile.role !== "kitchen" && (
-            <Button
-              type="submit"
-              onClick={handleGeneratePayment}
-              disabled={
-                !isAllServed ||
-                isPendingGeneratePayment ||
-                orderMenu?.length === 0
-              }
-              className="w-full font-semibold bg-teal-500 hover:bg-teal-600 text-white cursor-pointer"
-            >
-              {isPendingGeneratePayment ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                "pay"
+            <div className="space-y-2">
+              {isRetryable && (
+                <p className="flex items-start gap-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-600 dark:text-amber-400">
+                  <Info className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    Pembayaran belum selesai. Tekan <b>pay</b> untuk membuka
+                    kembali halaman pembayaran.
+                  </span>
+                </p>
               )}
-            </Button>
+              <Button
+                type="button"
+                onClick={handleGeneratePayment}
+                disabled={
+                  !isAllServed ||
+                  isPendingGeneratePayment ||
+                  orderMenu?.length === 0
+                }
+                className="w-full font-semibold bg-teal-500 hover:bg-teal-600 text-white cursor-pointer"
+              >
+                {isPendingGeneratePayment ? (
+                  <Loader2 className="animate-spin" />
+                ) : isRetryable ? (
+                  "pay again"
+                ) : (
+                  "pay"
+                )}
+              </Button>
+            </div>
           )}
         </div>
       </CardContent>

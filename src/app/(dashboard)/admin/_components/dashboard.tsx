@@ -10,7 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
-import { convertIDR } from "@/lib/utils";
+import { convertIDR, formatDate } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import path from "path";
@@ -195,8 +195,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle>Order Create Per Week</CardTitle>
             <CardDescription>
-              Showing orders from {lastWeek.toLocaleDateString()} to{" "}
-              {new Date().toLocaleDateString()}
+              Showing orders from {formatDate(lastWeek)} to {formatDate(new Date())}
             </CardDescription>
             <div className="w-full h-64 p-6">
               <LineCharts data={orders} />

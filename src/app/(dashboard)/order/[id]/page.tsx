@@ -18,14 +18,20 @@ export default async function DetailOrderPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const isMidtransConfigured = Boolean(
+    environment.MIDTRANS_API_URL && environment.MIDTRANS_CLIENT_KEY
+  );
+
   return (
     <div className="w-full">
-      <Script
-        src={`${environment.MIDTRANS_API_URL}/snap/snap.js`}
-        data-client-key={environment.MIDTRANS_CLIENT_KEY}
-        strategy="lazyOnload"
-        unsafe-inline
-      />
+      {isMidtransConfigured && (
+        <Script
+          src={`${environment.MIDTRANS_API_URL}/snap/snap.js`}
+          data-client-key={environment.MIDTRANS_CLIENT_KEY}
+          strategy="lazyOnload"
+          unsafe-inline
+        />
+      )}
       <DetailOrder id={id} />
     </div>
   );

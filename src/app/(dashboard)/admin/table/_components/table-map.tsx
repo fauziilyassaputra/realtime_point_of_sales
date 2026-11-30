@@ -9,16 +9,18 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth-store";
 import { TableMapType } from "@/validations/table-validation";
-import {
-  ReactFlow,
-  Background,
-  applyNodeChanges,
-  NodeChange,
-} from "@xyflow/react";
+import { ReactFlow, Background, Node, NodeChangeset } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+
+type TableNodeType = Node<{
+  id: string;
+  label: string;
+  capacity: number;
+  status: string;
+}>;
 
 export function TableNode({
   data,
@@ -73,7 +75,7 @@ export default function TableMap({ tables }: { tables: TableMapType[] }) {
     tableNode: TableNode,
   };
 
-  const initialNodes = useMemo(() => {
+  const initialNodes = useMemo<TableNodeType[]>(() => {
     return tables.map((table) => ({
       id: table.id,
       position: { x: table.position_x, y: table.position_y },
@@ -87,36 +89,22 @@ export default function TableMap({ tables }: { tables: TableMapType[] }) {
     }));
   }, [tables]);
 
-  const [nodes, setNodes] = useState(initialNodes);
+  const [nodes, setNodes] = useState<TableNodeType[]>(initialNodes);
   const supabase = createClient();
 
   const onNodesChange = useCallback(
-    async (
-      // changes: NodeChange<{
-      //   id: string;
-      //   position: {
-      //     x: number;
-      //     y: number;
-      //   };
-      //   data: {
-      //     id: string;
-      //     label: string;
-      //     capacity: number;
-      //     status: string;
-      //   };
-      //   type: string;
-      // }>[]
-      changes: any
-    ) => {
-      setNodes((nodesSnapShot) => applyNodeChanges(changes, nodesSnapShot));
-      if (changes[0].dragging !== undefined && changes[0].dragging === false) {
+    async (changes: NodeChangeset<TableNodeType>) => {
+      setNodes((nodesSnapShot) => changes.applyTo(nodesSnapShot));
+
+      const [positionChange] = changes.getByType("position");
+      if (positionChange?.dragging === false) {
         const { status } = await supabase
           .from("tables")
           .update({
-            position_x: changes[0]?.position?.x,
-            position_y: changes[0]?.position?.y,
+            position_x: positionChange.position?.x,
+            position_y: positionChange.position?.y,
           })
-          .eq("id", changes[0].id);
+          .eq("id", positionChange.id);
 
         if (status === 204) {
           toast.success("Table position updated");

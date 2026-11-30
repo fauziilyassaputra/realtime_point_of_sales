@@ -2,6 +2,10 @@ import { environment } from "@/configs/environment";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 
+// Endpoint yang dipanggil pihak ketiga (Midtrans) tidak punya sesi login,
+// jadi tidak boleh diarahkan ke /login.
+const PUBLIC_PATH_PREFIXES = ["/login", "/api/midtrans"];
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -28,15 +32,20 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // jika belum login (!user) dan tidak dihalaman login
-  if (!user && !request.nextUrl.pathname.startsWith("/login")) {
+  const pathname = request.nextUrl.pathname;
+  const isPublicPath = PUBLIC_PATH_PREFIXES.some((prefix) =>
+    pathname.startsWith(prefix)
+  );
+
+  // jika belum login (!user) dan tidak di halaman publik
+  if (!user && !isPublicPath) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);
   }
 
   // jika sudah login
-  if (user && request.nextUrl.pathname.startsWith("login")) {
+  if (user && pathname.startsWith("/login")) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);

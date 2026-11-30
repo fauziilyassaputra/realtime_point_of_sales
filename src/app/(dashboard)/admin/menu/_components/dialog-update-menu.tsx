@@ -73,10 +73,13 @@ export default function DialogUpdateMenu({
       form.setValue("is_available", currentData.is_available.toString());
       form.setValue("image_url", currentData.image_url);
 
-      setPreview({
-        file: new File([], currentData.image_url as string),
-        displayUrl: currentData.image_url as string,
-      });
+      // defer agar tidak memanggil setState secara sinkron di dalam effect
+      setTimeout(() => {
+        setPreview({
+          file: new File([], currentData.image_url as string),
+          displayUrl: currentData.image_url as string,
+        });
+      }, 0);
     }
   }, [currentData]);
 

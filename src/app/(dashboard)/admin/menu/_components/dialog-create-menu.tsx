@@ -40,7 +40,8 @@ export default function DialogCreateMenu({ refetch }: { refetch: () => void }) {
     if (createMenuState?.status === "success") {
       toast.success("Create Menu Success");
       form.reset();
-      setPreview(undefined);
+      // defer agar tidak memanggil setState secara sinkron di dalam effect
+      setTimeout(() => setPreview(undefined), 0);
       document.querySelector<HTMLButtonElement>('[data-state="open"]')?.click();
       refetch();
     }

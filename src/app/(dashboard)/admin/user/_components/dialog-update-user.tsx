@@ -75,10 +75,13 @@ export default function DialogUpdateUser({
       form.setValue("name", currentData.name as string);
       form.setValue("role", currentData.role as string);
       form.setValue("avatar_url", currentData.avatar_url as string);
-      setPreview({
-        file: new File([], currentData.avatar_url as string),
-        displayUrl: currentData.avatar_url as string,
-      });
+      // defer agar tidak memanggil setState secara sinkron di dalam effect
+      setTimeout(() => {
+        setPreview({
+          file: new File([], currentData.avatar_url as string),
+          displayUrl: currentData.avatar_url as string,
+        });
+      }, 0);
     }
   }, [currentData]);
 

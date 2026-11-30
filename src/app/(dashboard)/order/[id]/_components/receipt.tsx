@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { usePricing } from "@/hooks/use-pricing";
-import { convertIDR } from "@/lib/utils";
+import { convertIDR, formatDateTime } from "@/lib/utils";
 import { Menu } from "@/validations/menu-validation";
 import { useRef } from "react";
 import { useReactToPrint } from "react-to-print";
@@ -58,9 +58,7 @@ const Receipt = ({
           </p>
           <p>
             Date:{" "}
-            <span className="font-bold">
-              {new Date(order?.created_at).toLocaleString()}
-            </span>
+            <span className="font-bold">{formatDateTime(order?.created_at)}</span>
           </p>
         </div>
         <div className="flex flex-col gap-2 py-4 border-b border-dashed tex-sm">
