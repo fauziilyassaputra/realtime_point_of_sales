@@ -34,16 +34,37 @@ export const SIDEBAR_MENU_LIST = {
       icon: Users,
     },
   ],
-  cashier: [{
+  cashier: [
+    {
       title: "Order",
       url: "/order",
       icon: Album,
-    },],
-  kitchen: [{
+    },
+  ],
+  kitchen: [
+    {
       title: "Order",
       url: "/order",
       icon: Album,
-    },],
+    },
+  ],
+  guest: [
+    {
+      title: "Menu",
+      url: "admin/menu",
+      icon: SquareMenu,
+    },
+    {
+      title: "Table",
+      url: "/admin/table",
+      icon: Armchair,
+    },
+    {
+      title: "Order",
+      url: "/order",
+      icon: Album,
+    },
+  ],
 };
 
 export type SidebarMenuKey = keyof typeof SIDEBAR_MENU_LIST;
