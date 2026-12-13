@@ -16,6 +16,8 @@ export const tableSchema = z.object({
 export type TableForm = z.infer<typeof tableFormSchema>;
 export type Table = z.infer<typeof tableSchema> & { id: string };
 export type TableMapType = Table & {
-  position_x: number;
-  position_y: number;
+  // nullable di database: kolom ditambahkan tanpa default pada migration 006,
+  // sehingga baris lama bisa bernilai null. Lihat resolveTablePosition.
+  position_x: number | null;
+  position_y: number | null;
 };

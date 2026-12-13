@@ -18,8 +18,10 @@ import { HEADER_TABLE_MENU } from "@/constants/menu-constant";
 import DialogCreateMenu from "./dialog-create-menu";
 import DialogUpdateMenu from "./dialog-update-menu";
 import DialogDeleteMenu from "./dialog-delete-menu";
+import { usePermission } from "@/hooks/use-permission";
 
 export default function MenuManagement() {
+  const { canDelete } = usePermission();
   const supabase = createClient();
   const {
     currentPage,
@@ -44,7 +46,7 @@ export default function MenuManagement() {
         .order("created_at");
       if (currentSearch) {
         query.or(
-          `name.ilike.%${currentSearch}%,category.ilike.%${currentSearch}%`
+          `name.ilike.%${currentSearch}%,category.ilike.%${currentSearch}%`,
         );
       }
 
@@ -94,49 +96,52 @@ export default function MenuManagement() {
         <div
           className={cn(
             "px-2 py-1 rounded-full text-white w-fit",
-            menu.is_available ? "bg-green-600" : "bg-red-500"
+            menu.is_available ? "bg-green-600" : "bg-red-500",
           )}
         >
           {" "}
           {menu.is_available ? "Availabe" : "Not Available"}{" "}
         </div>,
-
-        <DropdownAction
-          menu={[
-            {
-              label: (
-                <span className="flex item-center gap-2">
-                  <Pencil />
-                  Edit
-                </span>
-              ),
-              action: () => {
-                setSelectedAction({
-                  data: menu,
-                  type: "update",
-                });
+        canDelete ? (
+          <DropdownAction
+            menu={[
+              {
+                label: (
+                  <span className="flex item-center gap-2">
+                    <Pencil />
+                    Edit
+                  </span>
+                ),
+                action: () => {
+                  setSelectedAction({
+                    data: menu,
+                    type: "update",
+                  });
+                },
               },
-            },
-            {
-              label: (
-                <span className="flex item-center gap-2">
-                  <Trash2 className="text-red-400" />
-                  Delete
-                </span>
-              ),
-              variant: "destructive",
-              action: () => {
-                setSelectedAction({
-                  data: menu,
-                  type: "delete",
-                });
+              {
+                label: (
+                  <span className="flex item-center gap-2">
+                    <Trash2 className="text-red-400" />
+                    Delete
+                  </span>
+                ),
+                variant: "destructive",
+                action: () => {
+                  setSelectedAction({
+                    data: menu,
+                    type: "delete",
+                  });
+                },
               },
-            },
-          ]}
-        />,
+            ]}
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">read only</span>
+        ),
       ];
     });
-  }, [menus]);
+  }, [menus, canDelete]);
 
   const totalPages = useMemo(() => {
     return menus && menus.count !== null
@@ -153,12 +158,14 @@ export default function MenuManagement() {
             placeholder="Search..."
             onChange={(e) => handleChangeSearch(e.target.value)}
           />
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline">Create</Button>
-            </DialogTrigger>
-            <DialogCreateMenu refetch={refetch} />
-          </Dialog>
+          {canDelete && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline">Create</Button>
+              </DialogTrigger>
+              <DialogCreateMenu refetch={refetch} />
+            </Dialog>
+          )}
         </div>
       </div>
       <DataTable

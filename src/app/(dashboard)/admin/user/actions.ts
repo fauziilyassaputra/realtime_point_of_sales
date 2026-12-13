@@ -1,6 +1,8 @@
 "use server";
 
 import { deleteFile, uploadFile } from "@/actions/storage-action";
+import { canDeleteRole } from "@/constants/role-constant";
+import { denyAction, getCurrentProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AuthFormState } from "@/types/auth";
 import {
@@ -8,7 +10,15 @@ import {
   updateUserSchema,
 } from "@/validations/auth-validation";
 
-export async function createUser(prevState: AuthFormState, formData: FormData) {
+export async function createUser(
+  prevState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const profile = await getCurrentProfile();
+  if (!canDeleteRole(profile?.role)) {
+    return denyAction(prevState, "Manajemen user hanya untuk admin.");
+  }
+
   let validatedFields = createUserSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -31,7 +41,7 @@ export async function createUser(prevState: AuthFormState, formData: FormData) {
     const { errors, data } = await uploadFile(
       "images",
       "users",
-      validatedFields.data.avatar_url
+      validatedFields.data.avatar_url,
     );
     if (errors) {
       return {
@@ -81,7 +91,14 @@ export async function createUser(prevState: AuthFormState, formData: FormData) {
   };
 }
 
-export async function updateUser(prevState: AuthFormState, formData: FormData) {
+export async function updateUser(
+  prevState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const profile = await getCurrentProfile();
+  if (!canDeleteRole(profile?.role)) {
+    return denyAction(prevState, "Manajemen user hanya untuk admin.");
+  }
   let validatedFields = updateUserSchema.safeParse({
     name: formData.get("name"),
     role: formData.get("role"),
@@ -105,7 +122,7 @@ export async function updateUser(prevState: AuthFormState, formData: FormData) {
       "images",
       "users",
       validatedFields.data.avatar_url,
-      oldAvatarUrl.split("/images/")[1]
+      oldAvatarUrl.split("/images/")[1],
     );
     if (errors) {
       return {
@@ -152,12 +169,24 @@ export async function updateUser(prevState: AuthFormState, formData: FormData) {
   };
 }
 
-export async function deleteUser(prevState: AuthFormState, formData: FormData) {
+export async function deleteUser(
+  prevState: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const profile = await getCurrentProfile();
+  if (!canDeleteRole(profile?.role)) {
+    return denyAction(prevState, "Manajemen user hanya untuk admin.");
+  }
+
+  // cegah admin menghapus akunnya sendiri
+  if (formData.get("id") === profile?.id) {
+    return denyAction(prevState, "Anda tidak bisa menghapus akun sendiri.");
+  }
   const supabase = await createClient({ isAdmin: true });
   const image = formData.get("avatar_url") as string;
   const { status, errors } = await deleteFile(
     "images",
-    image.split("/images/")[1]
+    image.split("/images/")[1],
   );
 
   if (status === "error") {
@@ -171,7 +200,7 @@ export async function deleteUser(prevState: AuthFormState, formData: FormData) {
   }
 
   const { error } = await supabase.auth.admin.deleteUser(
-    formData.get("id") as string
+    formData.get("id") as string,
   );
 
   if (error) {

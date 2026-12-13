@@ -16,8 +16,10 @@ import DialogCreateUser from "./dialog-create-user";
 import { Profile } from "@/types/auth";
 import DialogUpdateUser from "./dialog-update-user";
 import DialogDeleteUser from "./dialog-delete-user";
+import { usePermission } from "@/hooks/use-permission";
 
 export default function UserManagement() {
+  const { canDelete } = usePermission();
   const supabase = createClient();
   const {
     currentPage,
@@ -118,12 +120,14 @@ export default function UserManagement() {
             placeholder="Search by name"
             onChange={(e) => handleChangeSearch(e.target.value)}
           />
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline">Create</Button>
-            </DialogTrigger>
-            <DialogCreateUser refetch={refetch} />
-          </Dialog>
+          {canDelete && (
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline">Create</Button>
+              </DialogTrigger>
+              <DialogCreateUser refetch={refetch} />
+            </Dialog>
+          )}
         </div>
       </div>
       <DataTable

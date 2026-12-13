@@ -51,7 +51,7 @@ export const SIDEBAR_MENU_LIST = {
   guest: [
     {
       title: "Menu",
-      url: "admin/menu",
+      url: "/admin/menu",
       icon: SquareMenu,
     },
     {

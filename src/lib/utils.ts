@@ -20,6 +20,23 @@ export function convertIDR(number: number) {
   }).format(number);
 }
 
+// ReactFlow tidak dapat merender node yang tidak memiliki koordinat numerik,
+// sedangkan kolom position_x/position_y pada tabel bersifat nullable
+// (lihat migration 006). Nilai NULL/NaN dikembalikan ke grid berdasarkan
+// urutan tabel supaya node tetap muncul dan tidak menumpuk di satu titik.
+export function resolveTablePosition(
+  position_x: number | null | undefined,
+  position_y: number | null | undefined,
+  index: number,
+) {
+  return {
+    x: Number.isFinite(position_x) ? (position_x as number) : (index % 4) * 320,
+    y: Number.isFinite(position_y)
+      ? (position_y as number)
+      : Math.floor(index / 4) * 200,
+  };
+}
+
 // locale & timezone dikunci agar hasil render server dan client selalu sama
 // (mencegah hydration mismatch pada tanggal)
 const DATE_LOCALE = "id-ID";
@@ -52,4 +69,16 @@ export function formatDateTime(date?: Date | string | number | null) {
     timeStyle: "short",
     timeZone: DATE_TIME_ZONE,
   }).format(parsed);
+}
+
+// PostgREST membalas error ini bila function (RPC) belum dikenal cache schema —
+// biasanya karena migration belum dijalankan, atau cache belum di-reload.
+// Bentuk pesannya: "Could not find the function public.reset_demo_orders
+// without parameters in the schema cache". Pesan asli sengaja tidak
+// ditampilkan ke pengguna karena membingungkan.
+export function isMissingRpcError(error: { message?: string } | null): boolean {
+  const message = error?.message?.toLowerCase() ?? "";
+  return (
+    message.includes("schema cache") && message.includes("could not find the")
+  );
 }

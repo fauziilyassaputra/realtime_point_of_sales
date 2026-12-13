@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ReactNode } from "react";
 import DashboardBreadCrumb from "./_components/dashboard-breadcrumb";
+import DemoModeBanner from "./_components/demo-mode-banner";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
@@ -28,6 +29,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="flex flex-1 flex-col items-start gap-4 p-4 pt-0">
+          <DemoModeBanner />
           {children}
         </main>
       </SidebarInset>

@@ -24,15 +24,23 @@ export type PermissionModule =
   | "order"
   | "reservation"
   | "order-item"
+  | "order-status"
   | "payment";
 
 const MODULE_WRITE_ROLES: Record<PermissionModule, readonly UserRole[]> = {
   menu: [USER_ROLE.ADMIN],
   table: [USER_ROLE.ADMIN],
   user: [USER_ROLE.ADMIN],
-  order: [USER_ROLE.ADMIN, USER_ROLE.KITCHEN, USER_ROLE.GUEST],
+  order: [USER_ROLE.ADMIN, USER_ROLE.CASHIER, USER_ROLE.GUEST],
   reservation: [USER_ROLE.ADMIN, USER_ROLE.CASHIER],
   "order-item": [
+    USER_ROLE.ADMIN,
+    USER_ROLE.CASHIER,
+    USER_ROLE.KITCHEN,
+    USER_ROLE.GUEST,
+  ],
+  // memindahkan status item (pending -> process -> ready -> served)
+  "order-status": [
     USER_ROLE.ADMIN,
     USER_ROLE.CASHIER,
     USER_ROLE.KITCHEN,
