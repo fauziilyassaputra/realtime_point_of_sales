@@ -6,8 +6,7 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
-import { useAuthStore } from "@/stores/auth-store";
+import { cn, resolveTablePosition } from "@/lib/utils";
 import { TableMapType } from "@/validations/table-validation";
 import { ReactFlow, Background, Node, NodeChangeset } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -76,9 +75,13 @@ export default function TableMap({ tables }: { tables: TableMapType[] }) {
   };
 
   const initialNodes = useMemo<TableNodeType[]>(() => {
-    return tables.map((table) => ({
+    return tables.map((table, index) => ({
       id: table.id,
-      position: { x: table.position_x, y: table.position_y },
+      position: resolveTablePosition(
+        table.position_x,
+        table.position_y,
+        index,
+      ),
       data: {
         id: table.id,
         label: table.name,
@@ -98,11 +101,19 @@ export default function TableMap({ tables }: { tables: TableMapType[] }) {
 
       const [positionChange] = changes.getByType("position");
       if (positionChange?.dragging === false) {
+        const x = positionChange.position?.x;
+        const y = positionChange.position?.y;
+
+        // jangan menulis undefined ke kolom posisi: nilai yang tidak valid
+        // akan tersimpan sebagai NULL dan node tidak dapat dirender lagi
+        // (lihat migration 006 & 008).
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
         const { status } = await supabase
           .from("tables")
           .update({
-            position_x: positionChange.position?.x,
-            position_y: positionChange.position?.y,
+            position_x: x,
+            position_y: y,
           })
           .eq("id", positionChange.id);
 

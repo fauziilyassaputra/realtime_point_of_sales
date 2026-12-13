@@ -1,11 +1,21 @@
 "use server";
 
 import { deleteFile, uploadFile } from "@/actions/storage-action";
+import { canDeleteRole, canWriteModule } from "@/constants/role-constant";
+import { denyAction, getCurrentProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { MenuFormState } from "@/types/menu";
 import { menuSchema } from "@/validations/menu-validation";
 
-export async function createMenu(prevState: MenuFormState, formData: FormData) {
+export async function createMenu(
+  prevState: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  const profile = await getCurrentProfile();
+  if (!canWriteModule(profile?.role, "menu")) {
+    return denyAction(prevState, "Menu hanya bisa dilihat di mode demo");
+  }
+
   let validatedFields = menuSchema.safeParse({
     name: formData.get("name"),
     description: formData.get("description"),
@@ -30,7 +40,7 @@ export async function createMenu(prevState: MenuFormState, formData: FormData) {
     const { errors, data } = await uploadFile(
       "images",
       "menus",
-      validatedFields.data.image_url
+      validatedFields.data.image_url,
     );
     if (errors) {
       return {
@@ -78,7 +88,14 @@ export async function createMenu(prevState: MenuFormState, formData: FormData) {
   };
 }
 
-export async function UpdateMenu(prevState: MenuFormState, formData: FormData) {
+export async function UpdateMenu(
+  prevState: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  const profile = await getCurrentProfile();
+  if (!canWriteModule(profile?.role, "menu")) {
+    return denyAction(prevState, "Menu hanya bisa dilihat di mode demo");
+  }
   let validatedFields = menuSchema.safeParse({
     name: formData.get("name"),
     description: formData.get("description"),
@@ -105,7 +122,7 @@ export async function UpdateMenu(prevState: MenuFormState, formData: FormData) {
       "images",
       "menus",
       validatedFields.data.image_url,
-      oldImagesUrl.split("/images/")[1]
+      oldImagesUrl.split("/images/")[1],
     );
     if (errors) {
       return {
@@ -155,12 +172,20 @@ export async function UpdateMenu(prevState: MenuFormState, formData: FormData) {
     status: "success",
   };
 }
-export async function deleteMenu(prevState: MenuFormState, formData: FormData) {
+export async function deleteMenu(
+  prevState: MenuFormState,
+  formData: FormData,
+): Promise<MenuFormState> {
+  const profile = await getCurrentProfile();
+  if (!canDeleteRole(profile?.role)) {
+    return denyAction(prevState, "Menghapus data hanya boleh dilakukan admin.");
+  }
+
   const supabase = await createClient();
   const image = formData.get("image_url") as string;
   const { status, errors } = await deleteFile(
     "images",
-    image.split("/images/")[1]
+    image.split("/images/")[1],
   );
 
   if (status === "error") {

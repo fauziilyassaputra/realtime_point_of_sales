@@ -12,11 +12,16 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { convertIDR, formatDate } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
+import { RotateCcw } from "lucide-react";
 import Link from "next/link";
 import path from "path";
+import { useState } from "react";
+import { resetAllDemoOrders } from "@/actions/demo-action";
+import DialogResetDemo from "../../_components/dialog-reset-demo";
 
 export default function Dashboard() {
   const supabase = createClient();
+  const [isResetOpen, setIsResetOpen] = useState(false);
 
   const lastWeek = new Date();
   lastWeek.setDate(lastWeek.getDate() - 6);
@@ -29,6 +34,7 @@ export default function Dashboard() {
         .from("orders")
         .select("created_at")
         .eq("status", "settled")
+        .eq("is_demo", false)
         .gte("created_at", lastWeek.toISOString())
         .order("created_at");
       const counts: Record<string, number> = {};
@@ -59,11 +65,13 @@ export default function Dashboard() {
     queryFn: async () => {
       const { data: dataThisMonth } = await supabase
         .from("orders_menus")
-        .select("nominal, created_at")
+        .select("nominal, created_at, orders!inner (is_demo)")
+        .eq("orders.is_demo", false)
         .gte("created_at", thisMonth);
       const { data: dataLastMonth } = await supabase
         .from("orders_menus")
-        .select("nominal, created_at")
+        .select("nominal, created_at, orders!inner (is_demo)")
+        .eq("orders.is_demo", false)
         .gte("created_at", lastMonth)
         .lt("created_at", thisMonth);
 
@@ -113,6 +121,7 @@ export default function Dashboard() {
         .from("orders")
         .select("id", { count: "exact" })
         .eq("status", "settled")
+        .eq("is_demo", false)
         .gte("created_at", thisMonth);
 
       return count;
@@ -125,6 +134,7 @@ export default function Dashboard() {
         .from("orders")
         .select("id, order_id, customer_name, status, tables (name, id)")
         .eq("status", "process")
+        .eq("is_demo", false)
         .limit(5)
         .order("created_at", { ascending: false });
       return data;
@@ -135,7 +145,20 @@ export default function Dashboard() {
     <div className="w-full">
       <div className="flex flex-col lg:flex-row mb-4 gap-2 justify-between w-full">
         <h1 className="text-2xl font-bold">Dashpoard</h1>
+        <Button
+          variant="outline"
+          className="cursor-pointer self-start lg:self-auto"
+          onClick={() => setIsResetOpen(true)}
+        >
+          <RotateCcw /> Reset data demo
+        </Button>
       </div>
+      <DialogResetDemo
+        open={isResetOpen}
+        onOpenChange={setIsResetOpen}
+        action={resetAllDemoOrders}
+        scope="admin"
+      />
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         <Card>
           <CardHeader>

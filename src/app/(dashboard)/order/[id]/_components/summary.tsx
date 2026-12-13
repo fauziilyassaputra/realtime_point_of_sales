@@ -5,12 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { usePricing } from "@/hooks/use-pricing";
 import { convertIDR } from "@/lib/utils";
 import { Menu } from "@/validations/menu-validation";
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useMemo,
-} from "react";
+import { startTransition, useActionState, useEffect, useMemo } from "react";
 import { generatePayment } from "../../actions";
 import { INITIAL_STATE_GENERATE_PAYMENT } from "@/constants/order-constant";
 import { toast } from "sonner";
@@ -20,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { usePermission } from "@/hooks/use-permission";
 
 export default function Summary({
   order,
@@ -46,6 +42,8 @@ export default function Summary({
 }) {
   const { service, tax, totalPrice, grandTotal } = usePricing(orderMenu);
   const profile = useAuthStore((state) => state.profile);
+  const { can } = usePermission();
+  const canPay = can("payment");
   const router = useRouter();
   const queryClient = useQueryClient();
   const isAllServed = useMemo(() => {
@@ -212,7 +210,12 @@ export default function Summary({
             <p className="text-lg font-semibold ">Total</p>
             <p className="text-lg font-semibold"> {convertIDR(grandTotal)} </p>
           </div>
-          {order?.status === "process" && profile.role !== "kitchen" && (
+          {order?.status === "process" && !canPay && (
+            <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+              Pembayaran dinonaktifkan pada mode demo.
+            </p>
+          )}
+          {order?.status === "process" && canPay && (
             <div className="space-y-2">
               {isRetryable && (
                 <p className="flex items-start gap-2 rounded-md bg-amber-500/10 p-2 text-xs text-amber-600 dark:text-amber-400">

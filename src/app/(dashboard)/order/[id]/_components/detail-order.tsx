@@ -4,7 +4,7 @@ import DataTable from "@/components/common/data-table";
 import { Button } from "@/components/ui/button";
 import { HEADER_TABLE_DETAIL_ORDER } from "@/constants/order-constant";
 import useDataTable from "@/hooks/use-data-table";
-import { createClientSupabase } from "@/lib/supabase/default";
+import { createClient } from "@/lib/supabase/client";
 import { cn, convertIDR } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
@@ -23,19 +23,21 @@ import { updateStatusOrderItem } from "../../actions";
 import { INITIAL_STATE_ACTION } from "@/constants/general-constant";
 import { useAuthStore } from "@/stores/auth-store";
 import Receipt from "./receipt";
+import { usePermission } from "@/hooks/use-permission";
 
 export default function DetailOrder({ id }: { id: string }) {
-  const supabase = createClientSupabase();
+  const supabase = createClient();
   const { currentPage, currentLimit, handleChangePage, handleChangeLimit } =
     useDataTable();
-  const profile = useAuthStore((state) => state.profile);
+  const { can } = usePermission();
+  const canAddOrderItem = can("order-item");
   const { data: order } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => {
       const result = await supabase
         .from("orders")
         .select(
-          "id,  customer_name, status, payment_token, tables (name, id), created_at"
+          "id,  customer_name, status, payment_token, tables (name, id), created_at",
         )
         .eq("order_id", id)
         .single();
@@ -88,7 +90,7 @@ export default function DetailOrder({ id }: { id: string }) {
         },
         () => {
           refetchOrderMenu();
-        }
+        },
       )
       .subscribe();
 
@@ -99,7 +101,7 @@ export default function DetailOrder({ id }: { id: string }) {
 
   const [updateStatusOrderState, updateStatusOrderAction] = useActionState(
     updateStatusOrderItem,
-    INITIAL_STATE_ACTION
+    INITIAL_STATE_ACTION,
   );
 
   const handleUpdateStatusOrder = async (data: {
@@ -163,7 +165,7 @@ export default function DetailOrder({ id }: { id: string }) {
               variant="ghost"
               className={cn(
                 "data-[state=open]:bg-muted text-muted-foreground flex size-8",
-                { hidden: item.status === "served" }
+                { hidden: item.status === "served" },
               )}
               size="icon"
             >
@@ -206,7 +208,7 @@ export default function DetailOrder({ id }: { id: string }) {
     <div className="w-full space-y-4">
       <div className="flex  items-center justify-between gap-4 w-full">
         <h1 className="text-2xl font-bold">Detail Order</h1>
-        {profile.role !== "kitchen" && order?.status == "process" && (
+        {canAddOrderItem && order?.status == "process" && (
           <Link href={`/order/${id}/add`}>
             <Button>Add Order Item</Button>
           </Link>

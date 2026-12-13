@@ -6,14 +6,14 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
-import { cn } from "@/lib/utils";
+import { cn, resolveTablePosition } from "@/lib/utils";
 import { TableMapType } from "@/validations/table-validation";
 import { ReactFlow, Background, Controls } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import DialogCreateOrderDineIn from "./dialog-create-order-dine-in";
-import { useAuthStore } from "@/stores/auth-store";
+import { usePermission } from "@/hooks/use-permission";
 
 export function TableNode({
   data,
@@ -32,7 +32,9 @@ export function TableNode({
   };
 }) {
   const [openCreateOrder, setOpenCreateOrder] = useState(false);
-  const profile = useAuthStore((state) => state.profile);
+  const { can } = usePermission();
+  const canHandleReservation = can("reservation");
+  const canCreateOrder = can("order");
   return (
     <HoverCard>
       <HoverCardTrigger>
@@ -50,7 +52,7 @@ export function TableNode({
               "outline-amber-600": data.status === "reserved",
               "outline-green-600": data.status === "available",
               "outline-blue-600": data.status === "unavailable",
-            }
+            },
           )}
         >
           {data.label}
@@ -80,7 +82,7 @@ export function TableNode({
                 </Link>
               ) : (
                 <Fragment>
-                  {profile.role !== "kitchen" && (
+                  {canHandleReservation && (
                     <div className="w-full flex gap-2">
                       <Button
                         variant="destructive"
@@ -88,7 +90,7 @@ export function TableNode({
                           data.handleReservation(
                             `${data?.order?.id}`,
                             data.id,
-                            "canceled"
+                            "canceled",
                           )
                         }
                       >
@@ -99,7 +101,7 @@ export function TableNode({
                           data.handleReservation(
                             `${data.order?.id}`,
                             data.id,
-                            "process"
+                            "process",
                           )
                         }
                       >
@@ -112,7 +114,7 @@ export function TableNode({
             </div>
           ) : (
             <Fragment>
-              {profile.role !== "kitchen" && (
+              {canCreateOrder && (
                 <Dialog
                   open={openCreateOrder}
                   onOpenChange={setOpenCreateOrder}
@@ -143,7 +145,13 @@ export default function TableMap({
   handleReservation,
 }: {
   tables: TableMapType[];
-  activeOrders: { order_id: string; customer_name: string; tables: unknown }[];
+  activeOrders: {
+    id: string;
+    order_id: string;
+    customer_name: string;
+    status: string;
+    tables: unknown;
+  }[];
   handleReservation: (id: string, table_id: string, status: string) => void;
 }) {
   const nodeTypes = {
@@ -151,22 +159,41 @@ export default function TableMap({
   };
 
   const initialNodes = useMemo(() => {
-    return tables.map((table) => ({
-      id: table.id,
-      position: { x: table.position_x, y: table.position_y },
-      data: {
+    return tables.map((table, index) => {
+      const matchedOrder = activeOrders.find((order) => {
+        return (order.tables as unknown as { id: string })?.id === table.id;
+      });
+
+      // Status efektif dihitung di sisi client, bukan dari tables.status.
+      // Guest sengaja tidak menulis tables.status (lihat createOrder), jadi
+      // tanpa perhitungan ini meja tetap tampak "available" padahal order
+      // demo-nya sudah tersimpan. Data di database tetap tidak tersentuh,
+      // sehingga meja tidak "hangus" untuk pengunjung berikutnya.
+      const effectiveStatus = matchedOrder
+        ? matchedOrder.status === "reserved"
+          ? "reserved"
+          : "unavailable"
+        : table.status;
+
+      return {
         id: table.id,
-        label: table.name,
-        capacity: table.capacity,
-        status: table.status,
-        order: activeOrders.find((order) => {
-          return (order.tables as unknown as { id: string })?.id === table.id;
-        }),
-        handleReservation,
-      },
-      type: "tableNode",
-    }));
-  }, [tables, activeOrders]);
+        position: resolveTablePosition(
+          table.position_x,
+          table.position_y,
+          index,
+        ),
+        data: {
+          id: table.id,
+          label: table.name,
+          capacity: table.capacity,
+          status: effectiveStatus,
+          order: matchedOrder,
+          handleReservation,
+        },
+        type: "tableNode",
+      };
+    });
+  }, [tables, activeOrders, handleReservation]);
 
   return (
     <div className="w-full h-[80vh] rounded-lg">

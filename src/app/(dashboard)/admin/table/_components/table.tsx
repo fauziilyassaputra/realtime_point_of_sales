@@ -19,8 +19,10 @@ import DialogUpdateTable from "./dialog-update-table";
 import DialogDeleteTable from "./dialog-delete-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import TableMap from "./table-map";
+import { usePermission } from "@/hooks/use-permission";
 
 export default function TableManagement() {
+  const { canDelete } = usePermission();
   const supabase = createClient();
   const {
     currentPage,
@@ -44,7 +46,7 @@ export default function TableManagement() {
         .order("created_at");
       if (currentSearch) {
         query.or(
-          `name.ilike.%${currentSearch}%,description.ilike.%${currentSearch}%,status.ilike.%${currentSearch}%`
+          `name.ilike.%${currentSearch}%,description.ilike.%${currentSearch}%,status.ilike.%${currentSearch}%`,
         );
       }
 
@@ -88,41 +90,53 @@ export default function TableManagement() {
         </div>,
 
         <DropdownAction
-          menu={[
-            {
-              label: (
-                <span className="flex item-center gap-2">
-                  <Pencil />
-                  Edit
-                </span>
-              ),
-              action: () => {
-                setSelectedAction({
-                  data: table,
-                  type: "update",
-                });
-              },
-            },
-            {
-              label: (
-                <span className="flex item-center gap-2">
-                  <Trash2 className="text-red-400" />
-                  Delete
-                </span>
-              ),
-              variant: "destructive",
-              action: () => {
-                setSelectedAction({
-                  data: table,
-                  type: "delete",
-                });
-              },
-            },
-          ]}
+          menu={
+            canDelete
+              ? [
+                  {
+                    label: (
+                      <span className="flex item-center gap-2">
+                        <Pencil />
+                        Edit
+                      </span>
+                    ),
+                    action: () => {
+                      setSelectedAction({
+                        data: table,
+                        type: "update",
+                      });
+                    },
+                  },
+                  {
+                    label: (
+                      <span className="flex item-center gap-2">
+                        <Trash2 className="text-red-400" />
+                        Delete
+                      </span>
+                    ),
+                    variant: "destructive",
+                    action: () => {
+                      setSelectedAction({
+                        data: table,
+                        type: "delete",
+                      });
+                    },
+                  },
+                ]
+              : [
+                  {
+                    label: (
+                      <span className="text-xs text-muted-foreground">
+                        read only
+                      </span>
+                    ),
+                  },
+                ]
+          }
         />,
       ];
     });
-  }, [tables]);
+  }, [tables, currentPage, currentLimit, canDelete]);
 
   const totalPages = useMemo(() => {
     return tables && tables.count !== null
@@ -152,7 +166,7 @@ export default function TableManagement() {
         () => {
           refetch();
           refetchTables();
-        }
+        },
       )
       .subscribe();
     return () => {
@@ -177,12 +191,14 @@ export default function TableManagement() {
               className="max-w-64"
               onChange={(e) => handleChangeSearch(e.target.value)}
             />
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button variant="outline">Create</Button>
-              </DialogTrigger>
-              <DialogCreateTable refetch={refetch} />
-            </Dialog>
+            {canDelete && (
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button variant="outline">Create</Button>
+                </DialogTrigger>
+                <DialogCreateTable refetch={refetch} />
+              </Dialog>
+            )}
           </div>
           <DataTable
             header={HEADER_TABLE_TABLE}

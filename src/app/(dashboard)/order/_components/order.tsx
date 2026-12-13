@@ -4,7 +4,7 @@ import DataTable from "@/components/common/data-table";
 import DropdownAction from "@/components/common/dropdown-action";
 import { Input } from "@/components/ui/input";
 import useDataTable from "@/hooks/use-data-table";
-import { createClientSupabase } from "@/lib/supabase/default";
+import { createClient } from "@/lib/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import {
   startTransition,
@@ -34,9 +34,14 @@ import {
 import DialogCreateOrderTakeaway from "./dialog-create-order-takeaway";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import TableMap from "./table-map";
+import { usePermission } from "@/hooks/use-permission";
 
 export default function OrderManagement() {
-  const supabase = createClientSupabase();
+  const { can, isGuest } = usePermission();
+  const canCreateadOrder = can("order");
+  const canHandleReversation = can("reservation");
+  const canAddItem = can("order-item");
+  const supabase = createClient();
   const {
     currentPage,
     currentLimit,
@@ -46,26 +51,33 @@ export default function OrderManagement() {
     handleChangeSearch,
   } = useDataTable();
 
-  const profile = useAuthStore((state) => state.profile);
   const {
     data: orders,
     isLoading,
     refetch: refetchOrders,
   } = useQuery({
-    queryKey: ["orders", currentPage, currentLimit, currentSearch],
+    queryKey: ["orders", currentPage, currentLimit, currentSearch, isGuest],
     queryFn: async () => {
       const query = supabase
         .from("orders")
         .select(
           `id, order_id, customer_name, status, payment_token, tables (name, id)
             `,
-          { count: "exact" }
+          { count: "exact" },
         )
         .range((currentPage - 1) * currentLimit, currentPage * currentLimit - 1)
         .order("created_at");
+
+      // data demo tidak boleh bercampur dengan order asli di layar staf.
+      // guest sendiri tidak perlu filter: RLS sudah membatasinya ke order
+      // demo miliknya.
+      if (!isGuest) {
+        query.eq("is_demo", false);
+      }
+
       if (currentSearch) {
         query.or(
-          `order_id.ilike.%${currentSearch}%,customer_name.ilike.%${currentSearch}%`
+          `order_id.ilike.%${currentSearch}%,customer_name.ilike.%${currentSearch}%`,
         );
       }
 
@@ -89,21 +101,30 @@ export default function OrderManagement() {
         .order("created_at")
         .order("status");
 
+      if (result.error)
+        toast.error("Get Table data failed", {
+          description: result.error.message,
+        });
+
       return result.data;
     },
   });
 
   const { data: activeOrders, refetch: refetchActiveOrders } = useQuery({
-    queryKey: ["active-orders"],
+    queryKey: ["active-orders", isGuest],
     queryFn: async () => {
       const query = supabase
         .from("orders")
         .select(
           `id, order_id, customer_name, status, payment_token, tables (name, id)
-            `
+            `,
         )
         .in("status", ["process", "reserved"])
         .order("created_at");
+
+      if (!isGuest) {
+        query.eq("is_demo", false);
+      }
 
       const result = await query;
 
@@ -130,7 +151,7 @@ export default function OrderManagement() {
           refetchOrders();
           refetchTables();
           refetchActiveOrders();
-        }
+        },
       )
       .subscribe();
 
@@ -143,11 +164,11 @@ export default function OrderManagement() {
     return orders && orders.count !== null
       ? Math.ceil(orders.count / currentLimit)
       : 0;
-  }, [orders]);
+  }, [orders, currentLimit]);
 
   const [reservedState, reservedAction] = useActionState(
     updateReservation,
-    INITIAL_STATE_ACTION
+    INITIAL_STATE_ACTION,
   );
 
   const handleReservation = async ({
@@ -225,13 +246,13 @@ export default function OrderManagement() {
 
         <DropdownAction
           menu={
-            order.status === "reserved" && profile.role !== "kitchen"
+            order.status === "reserved" && canHandleReversation
               ? reservedActionList.map((item) => ({
                   label: item.label,
                   action: () =>
                     item.action(
                       order.id,
-                      (order.tables as unknown as { id: string })?.id
+                      (order.tables as unknown as { id: string })?.id,
                     ),
                 }))
               : [
@@ -252,7 +273,7 @@ export default function OrderManagement() {
         />,
       ];
     });
-  }, [orders]);
+  }, [orders, currentPage, currentLimit, canHandleReversation]);
 
   const [openCreateOrder, setOpenCreateOrder] = useState(false);
 
@@ -274,7 +295,7 @@ export default function OrderManagement() {
               className="max-w-64"
               onChange={(e) => handleChangeSearch(e.target.value)}
             />
-            {profile.role !== "kitchen" && (
+            {canCreateadOrder && (
               <DropdownMenu
                 open={openCreateOrder}
                 onOpenChange={setOpenCreateOrder}
@@ -330,7 +351,7 @@ export default function OrderManagement() {
             handleReservation={(
               id: string,
               table_id: string,
-              status: string
+              status: string,
             ) => {
               handleReservation({ id, table_id, status });
             }}
