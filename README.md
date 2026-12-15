@@ -3,39 +3,40 @@
 Aplikasi POS (point of sales) untuk kafe: kelola menu, meja, order, dan pembayaran
 Midtrans, dengan pembaruan **realtime** antar perangkat lewat Supabase Realtime.
 
-- **Demo deploy:** https://wpucafepos.vercel.app
+- **Demo deploy:** https://wpucafepos.vercel.app (user : guest@wpu.demo password: password123)
+- **Demo video:** https://www.loom.com/share/43068289a0a547ad8c5eb25df2abe386
 - **Stack:** Next.js 16 (App Router, Server Actions) · React 19 · TypeScript ·
   Tailwind CSS 4 + shadcn/ui · Supabase (Postgres + Auth + Storage + Realtime) ·
   Midtrans Snap · TanStack Query · Zustand · Zod
 
 ## Fitur
 
-| Modul | Isi |
-| --- | --- |
-| Auth | Login email/password (Supabase Auth), sesi dijaga di proxy/middleware |
-| Dashboard | Grafik order & pendapatan (Recharts), ringkasan bulan berjalan |
-| Menu | CRUD menu + gambar, kategori, diskon, ketersediaan — admin |
-| Meja | CRUD meja + **peta meja drag & drop** (ReactFlow) — admin |
-| Order | Order dine-in / takeaway, reservasi dari peta, tambah item, ubah status item |
-| Realtime | Perubahan `orders` & `tables` langsung tersinkron di semua klien |
-| Pembayaran | Midtrans Snap, halaman status netral, webhook notifikasi |
-| Struk | Cetak struk (react-to-print) dengan pajak 12% + service 5% |
-| User | CRUD user + avatar (Supabase Storage) — admin |
-| Mode demo | Role `guest` dengan data demo yang bisa direset sendiri |
+| Modul      | Isi                                                                          |
+| ---------- | ---------------------------------------------------------------------------- |
+| Auth       | Login email/password (Supabase Auth), sesi dijaga di proxy/middleware        |
+| Dashboard  | Grafik order & pendapatan (Recharts), ringkasan bulan berjalan               |
+| Menu       | CRUD menu + gambar, kategori, diskon, ketersediaan — admin                   |
+| Meja       | CRUD meja + **peta meja drag & drop** (ReactFlow) — admin                    |
+| Order      | Order dine-in / takeaway, reservasi dari peta, tambah item, ubah status item |
+| Realtime   | Perubahan `orders` & `tables` langsung tersinkron di semua klien             |
+| Pembayaran | Midtrans Snap, halaman status netral, webhook notifikasi                     |
+| Struk      | Cetak struk (react-to-print) dengan pajak 12% + service 5%                   |
+| User       | CRUD user + avatar (Supabase Storage) — admin                                |
+| Mode demo  | Role `guest` dengan data demo yang bisa direset sendiri                      |
 
 ## Peran & hak akses
 
 Hak tulis per modul didefinisikan di `src/constants/role-constant.ts`
 (`canWriteModule`) dan dipakai ulang oleh server action + hook `usePermission`.
 
-| Modul | admin | cashier | kitchen | guest |
-| --- | :-: | :-: | :-: | :-: |
-| menu, table, user | ✅ | – | – | – (lihat saja) |
-| order (buat order) | ✅ | ✅ | – | ✅ (demo) |
-| order-item, order-status | ✅ | ✅ | ✅ | ✅ (demo) |
-| reservation | ✅ | ✅ | – | – |
-| payment | ✅ | ✅ | – | – |
-| delete (semua modul) | ✅ | – | – | – |
+| Modul                    | admin | cashier | kitchen |     guest      |
+| ------------------------ | :---: | :-----: | :-----: | :------------: |
+| menu, table, user        |  ✅   |    –    |    –    | – (lihat saja) |
+| order (buat order)       |  ✅   |   ✅    |    –    |   ✅ (demo)    |
+| order-item, order-status |  ✅   |   ✅    |   ✅    |   ✅ (demo)    |
+| reservation              |  ✅   |   ✅    |    –    |       –        |
+| payment                  |  ✅   |   ✅    |    –    |       –        |
+| delete (semua modul)     |  ✅   |    –    |    –    |       –        |
 
 **Mode demo (guest)** — `src/app/(dashboard)/_components/demo-mode-banner.tsx`:
 
@@ -63,14 +64,14 @@ npm run lint    # eslint .
 
 ### Environment variable
 
-| Variabel | Wajib | Keterangan |
-| --- | :-: | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | ✅ | URL proyek Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅ | Anon key (dipakai browser & server) |
-| `SUPABASE_SERVICE_ROLE_KEY` | ✅* | Hanya server: hapus user & webhook Midtrans |
-| `NEXT_PUBLIC_MIDTRANS_API_URL` | ⬜ | Default sandbox `https://app.sandbox.midtrans.com` |
-| `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` | ⬜ | Untuk Snap.js di browser |
-| `MIDTRANS_SERVER_KEY` | ⬜ | Untuk Snap/Core API di server |
+| Variabel                          | Wajib | Keterangan                                         |
+| --------------------------------- | :---: | -------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`        |  ✅   | URL proyek Supabase                                |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`   |  ✅   | Anon key (dipakai browser & server)                |
+| `SUPABASE_SERVICE_ROLE_KEY`       | ✅\*  | Hanya server: hapus user & webhook Midtrans        |
+| `NEXT_PUBLIC_MIDTRANS_API_URL`    |  ⬜   | Default sandbox `https://app.sandbox.midtrans.com` |
+| `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` |  ⬜   | Untuk Snap.js di browser                           |
+| `MIDTRANS_SERVER_KEY`             |  ⬜   | Untuk Snap/Core API di server                      |
 
 \* Tanpa `SUPABASE_SERVICE_ROLE_KEY`, fitur hapus user dan webhook gagal.
 Tanpa kredensial Midtrans, tombol pembayaran tidak muncul (aplikasi tetap jalan).
